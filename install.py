@@ -22,7 +22,7 @@ GRUB_DEFAULT_FILE = "/etc/default/grub"
 
 
 def detect_grub_paths():
-    """自动探测实际的 grub.cfg 路径及对应的 themes 目录"""
+    """Auto-detect the active grub.cfg path and its corresponding themes directory."""
     candidates = [
         "/boot/efi/grub/grub.cfg",
         "/efi/grub/grub.cfg",
@@ -47,7 +47,7 @@ def check_input(inpt):
 
 
 def regenerate_grub(grub_cfg_path):
-    """调用 grub-mkconfig 使配置生效"""
+    """Run grub-mkconfig to apply configuration changes."""
     mkconfig_bin = shutil.which("grub-mkconfig") or shutil.which("grub2-mkconfig")
     if mkconfig_bin:
         print(f"\nRun \033[41m{mkconfig_bin} -o {grub_cfg_path}\033[0m now to apply changes?")
@@ -62,7 +62,7 @@ def regenerate_grub(grub_cfg_path):
 
 
 def install_theme(grub_cfg_path, path_theme_target):
-    """安装或切换主题流程"""
+    """Install or switch the GRUB theme."""
     os.system("clear")
     print("Please choose a theme:")
     for k, v in characters.items():
@@ -77,7 +77,7 @@ def install_theme(grub_cfg_path, path_theme_target):
     chosen_name = characters[int(theme)]
     os.system("clear")
 
-    # 1. 复制主题文件
+    # 1. Copy theme files to the same-partition GRUB themes directory
     print(f"You chose \033[41m{chosen_name}\033[0m.")
     print(f"Copy theme files to \033[41m{path_theme_target}\033[0m? (Overwrites existing)")
     if check_input(input("[Y]/N: ")):
@@ -94,7 +94,7 @@ def install_theme(grub_cfg_path, path_theme_target):
     input("\nPress Enter to continue...")
     os.system("clear")
 
-    # 2. 备份并修改 /etc/default/grub
+    # 2. Back up and update /etc/default/grub
     bak_path = os.path.join(PWD, "grub.bak")
     print(f"Edit \033[41m{GRUB_DEFAULT_FILE}\033[0m?")
     print(f"- Initial backup will be saved at {bak_path} (never overwritten once created).")
@@ -115,15 +115,18 @@ def install_theme(grub_cfg_path, path_theme_target):
         new_lines = []
         for line in lines:
             stripped = line.lstrip()
+            # Uncomment and update an existing GRUB_THEME line
             if stripped.startswith(("GRUB_THEME=", "#GRUB_THEME=")):
                 if not theme_updated:
                     new_lines.append(new_theme_line)
                     theme_updated = True
+            # Disable console-only output so the graphical theme can render
             elif stripped.startswith("GRUB_TERMINAL_OUTPUT=console"):
                 new_lines.append("#" + stripped)
             else:
                 new_lines.append(line)
 
+        # Append GRUB_THEME if it was not present in the file
         if not theme_updated:
             if new_lines and not new_lines[-1].endswith("\n"):
                 new_lines[-1] += "\n"
@@ -136,16 +139,16 @@ def install_theme(grub_cfg_path, path_theme_target):
     input("\nPress Enter to continue...")
     os.system("clear")
 
-    # 3. 更新 GRUB 配置
+    # 3. Regenerate GRUB configuration
     regenerate_grub(grub_cfg_path)
 
 
 def uninstall_theme(grub_cfg_path, path_theme_target):
-    """卸载主题并还原 GRUB 默认外观"""
+    """Uninstall installed themes and restore the default GRUB appearance."""
     os.system("clear")
     print("\033[41m=== Uninstall GRUB Theme ===\033[0m\n")
 
-    # 同时检查当前目标目录与常见遗留目录中的主题文件夹
+    # Scan both the active themes directory and common legacy paths
     search_dirs = list({path_theme_target, "/boot/grub/themes", "/boot/efi/grub/themes"})
     installed_paths = []
     for base_dir in search_dirs:
@@ -155,7 +158,7 @@ def uninstall_theme(grub_cfg_path, path_theme_target):
                 if os.path.isdir(candidate):
                     installed_paths.append(candidate)
 
-    # 1. 删除已安装的主题目录
+    # 1. Remove installed theme directories
     if installed_paths:
         print("Found installed theme directories:")
         for p in installed_paths:
@@ -171,7 +174,7 @@ def uninstall_theme(grub_cfg_path, path_theme_target):
     input("\nPress Enter to continue...")
     os.system("clear")
 
-    # 2. 还原 /etc/default/grub
+    # 2. Restore /etc/default/grub
     bak_path = os.path.join(PWD, "grub.bak")
     restored_from_bak = False
 
@@ -204,11 +207,12 @@ def uninstall_theme(grub_cfg_path, path_theme_target):
     input("\nPress Enter to continue...")
     os.system("clear")
 
-    # 3. 更新 GRUB 配置
+    # 3. Regenerate GRUB configuration
     regenerate_grub(grub_cfg_path)
 
 
 def main():
+    # Enforce root privileges before modifying system paths
     if os.geteuid() != 0:
         print("\033[41mError: sudo / root privileges are required.\033[0m")
         print(f"Please run: sudo python3 {os.path.basename(__file__)}")
