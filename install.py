@@ -19,6 +19,7 @@ characters = {
 PWD = os.path.dirname(os.path.realpath(__file__))
 PATH_THEME_SOURCE = os.path.join(PWD, "themes")
 GRUB_DEFAULT_FILE = "/etc/default/grub"
+GRUB_BACKUP_FILE = "/etc/default/grub.bak"
 
 
 def detect_grub_paths():
@@ -95,15 +96,14 @@ def install_theme(grub_cfg_path, path_theme_target):
     os.system("clear")
 
     # 2. Back up and update /etc/default/grub
-    bak_path = os.path.join(PWD, "grub.bak")
     print(f"Edit \033[41m{GRUB_DEFAULT_FILE}\033[0m?")
-    print(f"- Initial backup will be saved at {bak_path} (never overwritten once created).")
+    print(f"- Initial backup will be saved at {GRUB_BACKUP_FILE} (never overwritten once created).")
     if check_input(input("[Y]/N: ")):
-        if not os.path.exists(bak_path):
-            shutil.copyfile(GRUB_DEFAULT_FILE, bak_path)
-            print(f"Created initial backup: {bak_path}")
+        if not os.path.exists(GRUB_BACKUP_FILE):
+            shutil.copyfile(GRUB_DEFAULT_FILE, GRUB_BACKUP_FILE)
+            print(f"Created initial backup: {GRUB_BACKUP_FILE}")
         else:
-            print(f"Backup already exists at {bak_path}, skipping overwrite.")
+            print(f"Backup already exists at {GRUB_BACKUP_FILE}, skipping overwrite.")
 
         theme_txt_path = os.path.join(path_theme_target, chosen_name, "theme.txt")
         new_theme_line = f'GRUB_THEME="{theme_txt_path}"\n'
@@ -174,16 +174,17 @@ def uninstall_theme(grub_cfg_path, path_theme_target):
     input("\nPress Enter to continue...")
     os.system("clear")
 
-    # 2. Restore /etc/default/grub
-    bak_path = os.path.join(PWD, "grub.bak")
+    # 2. Restore /etc/default/grub (check /etc/default/grub.bak first, then legacy PWD backup)
+    legacy_bak = os.path.join(PWD, "grub.bak")
+    active_bak = GRUB_BACKUP_FILE if os.path.isfile(GRUB_BACKUP_FILE) else (legacy_bak if os.path.isfile(legacy_bak) else None)
     restored_from_bak = False
 
-    if os.path.isfile(bak_path):
-        print(f"Found initial backup at \033[32m{bak_path}\033[0m.")
+    if active_bak:
+        print(f"Found initial backup at \033[32m{active_bak}\033[0m.")
         print(f"Restore {GRUB_DEFAULT_FILE} directly from this backup?")
         if check_input(input("[Y]/N: ")):
-            shutil.copyfile(bak_path, GRUB_DEFAULT_FILE)
-            print(f"Restored {GRUB_DEFAULT_FILE} from {bak_path}!")
+            shutil.copyfile(active_bak, GRUB_DEFAULT_FILE)
+            print(f"Restored {GRUB_DEFAULT_FILE} from {active_bak}!")
             restored_from_bak = True
 
     if not restored_from_bak:
